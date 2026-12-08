@@ -19,6 +19,13 @@ export const API_ENDPOINTS = {
   SESSION_TEMPLATE: {
     CREATE: '/api/v1/session-template/create',
   },
+  SESSION: {
+    UPCOMING_BY_MEDICAL_CENTER: (id: number | string) => `/api/v1/session/upcoming/${id}`,
+  },
+  PATIENT: {
+    BOOK_SESSION: '/api/v1/patient/bookings',
+    BOOKINGS: '/api/v1/patient/bookings',
+  },
   DOCTOR: {
     REQUESTABLE_MEDICAL_CENTERS: '/api/v1/doctor/getReqMedicalCenters',
     REQUEST_MEDICAL_CENTER: '/api/v1/doctor/request',

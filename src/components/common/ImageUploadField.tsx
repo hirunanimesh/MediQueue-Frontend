@@ -27,12 +27,8 @@ export const ImageUploadField = ({
   onUploadingChange,
   uploadFolder,
 }: ImageUploadFieldProps) => {
-  const [localPreviewUri, setLocalPreviewUri] = useState<string | null>(value || null);
+  const [localPreview, setLocalPreview] = useState<{ value: string; uri: string } | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setLocalPreviewUri(value || null);
-  }, [value]);
 
   useEffect(() => {
     onUploadingChange?.(isUploading);
@@ -54,6 +50,7 @@ export const ImageUploadField = ({
         allowsEditing: true,
         aspect: [1, 1],
         quality: 0.9,
+        base64: true,
       });
 
       if (result.canceled || !result.assets.length) {
@@ -67,17 +64,21 @@ export const ImageUploadField = ({
         return;
       }
 
-      setLocalPreviewUri(selectedAsset.uri);
+      setLocalPreview({ value, uri: selectedAsset.uri });
       onUploadingChange?.(true);
 
-      const secureUrl = await uploadImageToCloudinary(selectedAsset.uri, uploadFolder ? { folder: uploadFolder } : undefined);
+      const secureUrl = await uploadImageToCloudinary(selectedAsset.uri, {
+        ...(uploadFolder ? { folder: uploadFolder } : {}),
+        base64: selectedAsset.base64 ?? undefined,
+        mimeType: selectedAsset.mimeType,
+      });
       onChange(secureUrl);
-      setLocalPreviewUri(secureUrl);
+      setLocalPreview({ value: secureUrl, uri: secureUrl });
       onBlur?.();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Image upload failed. Please try again.';
       setLocalError(message);
-      setLocalPreviewUri(value || null);
+      setLocalPreview(null);
       onChange('');
       console.error('Image picker/upload failed:', error);
       Alert.alert('Upload failed', message);
@@ -86,7 +87,7 @@ export const ImageUploadField = ({
     }
   };
 
-  const previewUri = value || localPreviewUri;
+  const previewUri = localPreview?.value === value ? localPreview.uri : value || null;
   const displayedError = localError ?? error;
 
   return (

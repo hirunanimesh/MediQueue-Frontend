@@ -11,33 +11,9 @@ export interface CloudinaryUploadResponse {
 
 interface UploadImageOptions {
   folder?: string;
+  base64?: string;
+  mimeType?: string;
 }
-
-const getFileExtension = (uri: string): string => {
-  const cleanUri = uri.split('?')[0];
-  const extension = cleanUri.slice(cleanUri.lastIndexOf('.') + 1).toLowerCase();
-
-  return extension || 'jpg';
-};
-
-const getMimeType = (uri: string): string => {
-  const extension = getFileExtension(uri);
-
-  switch (extension) {
-    case 'png':
-      return 'image/png';
-    case 'webp':
-      return 'image/webp';
-    case 'heic':
-      return 'image/heic';
-    case 'jpg':
-    case 'jpeg':
-    default:
-      return 'image/jpeg';
-  }
-};
-
-const getFileName = (uri: string): string => `upload-${Date.now()}.${getFileExtension(uri)}`;
 
 export const uploadImageToCloudinary = async (
   imageUri: string,
@@ -45,15 +21,13 @@ export const uploadImageToCloudinary = async (
 ): Promise<string> => {
   const { uploadPreset, uploadUrl } = getCloudinaryConfig();
   const formData = new FormData();
+  const { base64, mimeType = 'image/jpeg' } = options;
 
-  formData.append(
-    'file',
-    {
-      uri: imageUri,
-      type: getMimeType(imageUri),
-      name: getFileName(imageUri),
-    } as never,
-  );
+  if (!base64) {
+    throw new Error('The selected image data is unavailable. Please choose the image again.');
+  }
+
+  formData.append('file', `data:${mimeType};base64,${base64}`);
   formData.append('upload_preset', uploadPreset);
 
   if (options.folder) {

@@ -1,15 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { registerReceptionist } from '@/api/auth';
+import { getAssignedMedicalCenters, getOwnedMedicalCenters } from '@/api/medicalCenter';
 import { Card } from '@/components/common/Card';
 import { Input } from '@/components/common/Input';
 import { Role } from '@/constants/roles';
 import { useAuth } from '@/hooks/useAuth';
 import { roleDashboardRoute } from '@/navigation/RoleRouter';
+import type { DoctorOwnedMedicalCentersResponse, StandardResponse } from '@/types/medicalCenter.types';
 import { receptionistRegistrationSchema } from '@/utils/validators';
 
 type ReceptionistRegistrationForm = {
@@ -19,11 +21,24 @@ type ReceptionistRegistrationForm = {
   firstName: string;
   lastName: string;
   phoneNumber: string;
+  medicalCenterIds: number[];
+};
+
+const extractCenters = (
+  response:
+    | DoctorOwnedMedicalCentersResponse[]
+    | StandardResponse<DoctorOwnedMedicalCentersResponse[]>,
+): DoctorOwnedMedicalCentersResponse[] => {
+  if (Array.isArray(response)) return response;
+  return Array.isArray(response.data) ? response.data : [];
 };
 
 const RegisterReceptionistScreen = () => {
   const router = useRouter();
   const { role, isHydrating } = useAuth();
+  const [medicalCenters, setMedicalCenters] = useState<DoctorOwnedMedicalCentersResponse[]>([]);
+  const [isLoadingCenters, setIsLoadingCenters] = useState(true);
+  const [medicalCenterLoadError, setMedicalCenterLoadError] = useState('');
 
   const {
     control,
@@ -38,6 +53,7 @@ const RegisterReceptionistScreen = () => {
       firstName: '',
       lastName: '',
       phoneNumber: '',
+      medicalCenterIds: [],
     },
   });
 
@@ -46,6 +62,36 @@ const RegisterReceptionistScreen = () => {
       router.replace(roleDashboardRoute(role));
     }
   }, [isHydrating, role, router]);
+
+  useEffect(() => {
+    if (isHydrating || role !== Role.DOCTOR) return undefined;
+
+    let isActive = true;
+
+    Promise.allSettled([getOwnedMedicalCenters(), getAssignedMedicalCenters()])
+      .then(([ownedResult, assignedResult]) => {
+        if (!isActive) return;
+
+        const owned = ownedResult.status === 'fulfilled' ? extractCenters(ownedResult.value) : [];
+        const assigned = assignedResult.status === 'fulfilled' ? extractCenters(assignedResult.value) : [];
+        const centersById = new Map<number, DoctorOwnedMedicalCentersResponse>();
+        [...owned, ...assigned].forEach((center) => centersById.set(center.id, center));
+        setMedicalCenters(Array.from(centersById.values()));
+
+        if (ownedResult.status === 'rejected' || assignedResult.status === 'rejected') {
+          setMedicalCenterLoadError('Some medical centers could not be loaded. Try again later.');
+        } else {
+          setMedicalCenterLoadError('');
+        }
+      })
+      .finally(() => {
+        if (isActive) setIsLoadingCenters(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [isHydrating, role]);
 
   const onSubmit = async (values: ReceptionistRegistrationForm) => {
     try {
@@ -59,6 +105,7 @@ const RegisterReceptionistScreen = () => {
         firstName: values.firstName,
         lastName: values.lastName,
         phoneNumber: values.phoneNumber,
+        medicalCenterIds: values.medicalCenterIds,
       });
 
       Alert.alert('Success', 'Receptionist account created.', [
@@ -175,9 +222,78 @@ const RegisterReceptionistScreen = () => {
             )}
           />
 
+          <Controller
+            control={control}
+            name="medicalCenterIds"
+            render={({ field }) => (
+              <View className="gap-2">
+                <View>
+                  <Text className="text-sm font-medium text-slate-900">Medical centers</Text>
+                  <Text className="mt-1 text-xs text-slate-500">
+                    Select one or more centers this receptionist will manage.
+                  </Text>
+                </View>
+
+                {isLoadingCenters ? (
+                  <View className="items-center rounded-xl border border-slate-200 bg-slate-50 py-5">
+                    <ActivityIndicator color="#2563eb" />
+                    <Text className="mt-2 text-sm text-slate-500">Loading your medical centers…</Text>
+                  </View>
+                ) : medicalCenterLoadError && medicalCenters.length === 0 ? (
+                  <Text className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                    {medicalCenterLoadError}
+                  </Text>
+                ) : medicalCenters.length === 0 ? (
+                  <Text className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                    Create or join a medical center before registering a receptionist.
+                  </Text>
+                ) : (
+                  <View className="gap-2">
+                    {!!medicalCenterLoadError && (
+                      <Text className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                        {medicalCenterLoadError}
+                      </Text>
+                    )}
+                    {medicalCenters.map((center) => {
+                      const isSelected = field.value.includes(center.id);
+                      return (
+                        <Pressable
+                          key={center.id}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: isSelected }}
+                          onPress={() => {
+                            const nextValue = isSelected
+                              ? field.value.filter((id) => id !== center.id)
+                              : [...field.value, center.id];
+                            field.onChange(nextValue);
+                          }}
+                          className={`flex-row items-center justify-between rounded-xl border px-4 py-3 ${isSelected ? 'border-blue-400 bg-blue-50' : 'border-slate-200 bg-white'}`}
+                        >
+                          <View className="mr-3 flex-1">
+                            <Text className="font-semibold text-slate-900">{center.name}</Text>
+                            {!!center.address && (
+                              <Text className="mt-1 text-xs text-slate-500">{center.address}</Text>
+                            )}
+                          </View>
+                          <View className={`h-5 w-5 items-center justify-center rounded border ${isSelected ? 'border-blue-600 bg-blue-600' : 'border-slate-300 bg-white'}`}>
+                            {isSelected && <Text className="text-xs font-bold text-white">✓</Text>}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+
+                {!!errors.medicalCenterIds?.message && (
+                  <Text className="text-xs text-red-600">{errors.medicalCenterIds.message}</Text>
+                )}
+              </View>
+            )}
+          />
+
           <View className="mt-3 gap-3">
             <Pressable
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => { void handleSubmit(onSubmit)(); }}
               disabled={isSubmitting}
               className={`w-full items-center rounded-2xl bg-blue-600 px-4 py-4 ${
                 isSubmitting ? 'opacity-60' : ''

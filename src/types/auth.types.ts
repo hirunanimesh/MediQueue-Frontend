@@ -34,6 +34,7 @@ export interface RegisterReceptionistPayload {
   firstName: string;
   lastName: string;
   phoneNumber: string;
+  medicalCenterIds: number[];
 }
 
 // Login — POST /api/v1/auth/login

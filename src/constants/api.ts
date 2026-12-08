@@ -1,6 +1,6 @@
 
 
-export const API_BASE_URL = 'http://10.205.151.41:8083';
+export const API_BASE_URL = 'http://10.243.177.41:8083';
 
 export const API_ENDPOINTS = {
   AUTH: {
@@ -14,9 +14,25 @@ export const API_ENDPOINTS = {
     UPDATE: (id: number | string) => `/api/v1/medical-center/update/${id}`,
     OWNED: '/api/v1/medical-center/owned-medical-centers',
     ASSIGNED: '/api/v1/medical-center/assigned-medical-centers',
+    ALL: '/api/v1/medical-center/all-medical-centers',
   },
   SESSION_TEMPLATE: {
     CREATE: '/api/v1/session-template/create',
+  },
+  DOCTOR: {
+    REQUESTABLE_MEDICAL_CENTERS: '/api/v1/doctor/getReqMedicalCenters',
+    REQUEST_MEDICAL_CENTER: '/api/v1/doctor/request',
+    SENT_REQUESTS: '/api/v1/doctor/getRequests',
+    INCOMING_REQUESTS: '/api/v1/doctor/incomingRequests',
+    SOLVE_REQUEST: (requestId: number | string, status: 'ACCEPTED' | 'REJECTED') =>
+      `/api/v1/doctor/solveRequest/${requestId}/${status}`,
+  },
+  RECEPTIONIST: {
+    UPCOMING_SESSIONS: '/api/v1/receptionist/sessions',
+    SESSION: (sessionId: number | string) => `/api/v1/receptionist/sessions/${sessionId}`,
+    START_SESSION: (sessionId: number | string) => `/api/v1/receptionist/sessions/${sessionId}/start`,
+    NEXT_PATIENT: (sessionId: number | string) => `/api/v1/receptionist/sessions/${sessionId}/next`,
+    END_SESSION: (sessionId: number | string) => `/api/v1/receptionist/sessions/${sessionId}/end`,
   },
 } as const;
 

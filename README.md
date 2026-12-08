@@ -45,6 +45,7 @@ Create a local `.env` file at the project root and add:
 ```bash
 EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME=your_cloud_name
 EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET=your_unsigned_upload_preset
+EXPO_PUBLIC_MAPTILER_API_KEY=your_maptiler_api_key
 ```
 
 The app reads these values through Expo public env vars, so they are available in the frontend bundle. Keep the `.env` file out of version control; `.env.example` is provided as a template.
@@ -58,6 +59,8 @@ To configure the unsigned upload preset in Cloudinary:
 5. Copy the preset name into `EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET`.
 
 The `EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME` value is your Cloudinary cloud name from the dashboard home page.
+
+The medical center location picker uses MapTiler for map tiles and place search. Create a MapTiler API key, add it as `EXPO_PUBLIC_MAPTILER_API_KEY` in `.env`, then restart Expo. This is a public client key bundled into the app; configure it as a key for public app use and monitor its usage. The picker shows MapTiler and OpenStreetMap attribution.
 
 The reusable upload flow lives in `src/config/cloudinary.ts`, `src/services/cloudinaryService.ts`, and `src/components/common/ImageUploadField.tsx`, so other screens can upload images with the same direct-to-Cloudinary path.
 

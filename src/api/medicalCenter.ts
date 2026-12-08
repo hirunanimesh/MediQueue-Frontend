@@ -42,3 +42,10 @@ export const updateMedicalCenter = async (
   return data;
 };
 
+export const getAllMedicalCenters = async (): Promise<
+  StandardResponse<DoctorOwnedMedicalCentersResponse[]> | DoctorOwnedMedicalCentersResponse[]
+> => {
+  const { data } = await axiosInstance.get(API_ENDPOINTS.MEDICAL_CENTER.ALL);
+  return data;
+};
+

@@ -38,6 +38,7 @@ export const receptionistRegistrationSchema = z.object({
   firstName: required,
   lastName: required,
   phoneNumber: required,
+  medicalCenterIds: z.array(z.number()).min(1, 'Select at least one medical center'),
 });
 
 export const medicalCenterSchema = z.object({

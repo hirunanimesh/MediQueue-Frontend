@@ -22,7 +22,10 @@ import {
 } from '@/api/medicalCenter';
 import { Input } from '@/components/common/Input';
 import { CreateSessionModal } from '@/components/doctor/CreateSessionModal';
+import { DoctorRequestsPanel } from '@/components/doctor/DoctorRequestsPanel';
 import { OwnedMedicalCenterCard } from '@/components/doctor/OwnedMedicalCenterCard';
+import { RequestMedicalCenterModal } from '@/components/doctor/RequestMedicalCenterModal';
+import { OpenStreetMapPicker, type MapLocation } from '@/components/common/OpenStreetMapPicker';
 import { Role } from '@/constants/roles';
 import { useAuth } from '@/hooks/useAuth';
 import { roleDashboardRoute } from '@/navigation/RoleRouter';
@@ -64,14 +67,19 @@ const DoctorDashboard = () => {
   const [activeTab, setActiveTab] = useState<'owned' | 'assigned'>('owned');
   const [ownedCenters, setOwnedCenters] = useState<DoctorOwnedMedicalCentersResponse[]>([]);
   const [assignedCenters, setAssignedCenters] = useState<DoctorOwnedMedicalCentersResponse[]>([]);
-  const [isLoadingList, setIsLoadingList] = useState(false);
+  const [isLoadingList, setIsLoadingList] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSessionModalVisible, setIsSessionModalVisible] = useState(false);
+  const [isRequestModalVisible, setIsRequestModalVisible] = useState(false);
+  const [locationPickerTarget, setLocationPickerTarget] = useState<'create' | 'edit' | null>(null);
+  const [requestRefreshKey, setRequestRefreshKey] = useState(0);
 
   const {
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<MedicalCenterFormData>({
     resolver: zodResolver(medicalCenterSchema),
@@ -89,6 +97,8 @@ const DoctorDashboard = () => {
     control: editControl,
     handleSubmit: handleEditSubmit,
     reset: resetEditForm,
+    setValue: setEditValue,
+    getValues: getEditValues,
     formState: { errors: editErrors, isSubmitting: isEditSubmitting },
   } = useForm<MedicalCenterFormData>({
     resolver: zodResolver(medicalCenterSchema),
@@ -109,7 +119,6 @@ const DoctorDashboard = () => {
   }, [isHydrating, role, router]);
 
   const fetchMedicalCenters = useCallback(async () => {
-    setIsLoadingList(true);
     try {
       const [ownedRes, assignedRes] = await Promise.allSettled([
         getOwnedMedicalCenters(),
@@ -150,11 +159,15 @@ const DoctorDashboard = () => {
     }
   }, []);
 
+  const loadCentersFromEffect = React.useEffectEvent(() => {
+    void fetchMedicalCenters();
+  });
+
   useEffect(() => {
     if (!isHydrating && role === Role.DOCTOR) {
-      fetchMedicalCenters();
+      loadCentersFromEffect();
     }
-  }, [isHydrating, role, fetchMedicalCenters]);
+  }, [isHydrating, role]);
 
   const onRefresh = () => {
     setIsRefreshing(true);
@@ -211,6 +224,27 @@ const DoctorDashboard = () => {
       closesAt: center.closesAt || '17:00:00',
     });
     setIsEditModalVisible(true);
+  };
+
+  const openLocationPicker = (target: 'create' | 'edit') => setLocationPickerTarget(target);
+
+  const getPickerInitialLocation = () => {
+    if (!locationPickerTarget) return undefined;
+    const values = locationPickerTarget === 'create' ? getValues() : getEditValues();
+    if (!values.latitude.trim() || !values.longitude.trim()) return undefined;
+    const latitude = Number(values.latitude);
+    const longitude = Number(values.longitude);
+    return Number.isFinite(latitude) && Number.isFinite(longitude)
+      ? { latitude, longitude }
+      : undefined;
+  };
+
+  const applyPickedLocation = (location: MapLocation) => {
+    const update = locationPickerTarget === 'create' ? setValue : setEditValue;
+    update('latitude', String(location.latitude), { shouldValidate: true });
+    update('longitude', String(location.longitude), { shouldValidate: true });
+    if (location.address) update('address', location.address, { shouldValidate: true });
+    setLocationPickerTarget(null);
   };
 
   const onUpdateSubmit = async (values: MedicalCenterFormData) => {
@@ -342,7 +376,16 @@ const DoctorDashboard = () => {
           >
             <Text className="text-sky-700 font-semibold text-sm">+ Register Receptionist</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setIsRequestModalVisible(true)}
+            className="bg-violet-600 py-3.5 px-4 rounded-xl items-center shadow-sm"
+          >
+            <Text className="text-white font-semibold text-base">Request another medical center</Text>
+          </TouchableOpacity>
         </View>
+
+        <DoctorRequestsPanel refreshKey={requestRefreshKey} />
 
         {/* Tabs */}
         <View className="flex-row bg-slate-200/80 rounded-xl p-1">
@@ -480,6 +523,13 @@ const DoctorDashboard = () => {
                 )}
               />
 
+              <TouchableOpacity
+                onPress={() => openLocationPicker('create')}
+                className="items-center rounded-xl border border-blue-200 bg-blue-50 py-3"
+              >
+                <Text className="font-semibold text-blue-700">📍 Choose location on map</Text>
+              </TouchableOpacity>
+
               <View className="flex-row gap-2.5">
                 <View className="flex-1">
                   <Controller
@@ -560,7 +610,7 @@ const DoctorDashboard = () => {
 
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={handleSubmit(onCreateSubmit)}
+                  onPress={() => { void handleSubmit(onCreateSubmit)(); }}
                   disabled={isSubmitting}
                   className={`flex-1 bg-blue-600 py-3 rounded-xl items-center ${isSubmitting ? 'opacity-50' : ''
                     }`}
@@ -631,6 +681,13 @@ const DoctorDashboard = () => {
                   />
                 )}
               />
+
+              <TouchableOpacity
+                onPress={() => openLocationPicker('edit')}
+                className="items-center rounded-xl border border-blue-200 bg-blue-50 py-3"
+              >
+                <Text className="font-semibold text-blue-700">📍 Choose location on map</Text>
+              </TouchableOpacity>
 
               <View className="flex-row gap-2.5">
                 <View className="flex-1">
@@ -715,7 +772,7 @@ const DoctorDashboard = () => {
 
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={handleEditSubmit(onUpdateSubmit)}
+                  onPress={() => { void handleEditSubmit(onUpdateSubmit)(); }}
                   disabled={isEditSubmitting}
                   className={`flex-1 bg-blue-600 py-3 rounded-xl items-center ${
                     isEditSubmitting ? 'opacity-50' : ''
@@ -732,11 +789,24 @@ const DoctorDashboard = () => {
       </Modal>
 
       {/* Modal for Create Session Template */}
+      <RequestMedicalCenterModal
+        visible={isRequestModalVisible}
+        onClose={() => setIsRequestModalVisible(false)}
+        onRequestSent={() => setRequestRefreshKey((current) => current + 1)}
+      />
+
       <CreateSessionModal
         visible={isSessionModalVisible}
         onClose={() => setIsSessionModalVisible(false)}
         medicalCenters={[...ownedCenters, ...assignedCenters]}
         onSessionCreated={fetchMedicalCenters}
+      />
+
+      <OpenStreetMapPicker
+        visible={locationPickerTarget !== null}
+        initialLocation={getPickerInitialLocation()}
+        onClose={() => setLocationPickerTarget(null)}
+        onSelect={applyPickedLocation}
       />
     </View>
   );

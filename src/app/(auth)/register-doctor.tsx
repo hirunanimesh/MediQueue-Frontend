@@ -119,7 +119,7 @@ const RegisterDoctorScreen = () => {
           {!!submitError && <Text className="text-sm text-red-600">{submitError}</Text>}
           <View className="mt-2 gap-3">
             <Pressable
-              onPress={handleSubmit(onSubmit)}
+              onPress={() => { void handleSubmit(onSubmit)(); }}
               disabled={isSubmitting || isProfilePictureUploading}
               className={`w-full items-center rounded-2xl bg-blue-600 px-4 py-4 ${(isSubmitting || isProfilePictureUploading) ? 'opacity-60' : ''}`}
             >
